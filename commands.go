@@ -55,6 +55,27 @@ func middlewareLoggedIn(handler func(s *State, cmd Command, user database.User) 
 		return handler(s, cmd, user)
 	}
 }
+
+func scrapeFeeds(s *State) error {
+	feed, err := s.db.GetNextFeedToFetch(context.Background())
+	if err != nil {
+		return err
+	}
+	err = s.db.MarkFeedFetched(context.Background(), feed.ID)
+	if err != nil {
+		return err
+	}
+	fetched, err := fetchFeed(context.Background(), feed.Url)
+	if err != nil {
+		return err
+	}
+	for _, item := range fetched.Channel.Item {
+		fmt.Printf("%v\n", item.Title)
+	}
+
+	return nil
+}
+
 func handlerLogin(s *State, cmd Command) error {
 	if len(cmd.Argument) == 0 {
 		return fmt.Errorf("no argument in the command")
@@ -125,11 +146,20 @@ func handlerUsers(s *State, cmd Command) error {
 }
 
 func handlerAgg(s *State, cmd Command) error {
-	val, err := fetchFeed(context.Background(), "https://www.wagslane.dev/index.xml")
+	if len(cmd.Argument) < 1 {
+		return fmt.Errorf("not enough arguments in the command")
+	}
+	time_between_reqs, err := time.ParseDuration(cmd.Argument[0])
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%v\n", val)
+
+	fmt.Printf("Collecting feeds every %v\n", time_between_reqs)
+	ticker := time.NewTicker(time_between_reqs)
+
+	for ; ; <-ticker.C {
+		scrapeFeeds(s)
+	}
 	return nil
 }
 
