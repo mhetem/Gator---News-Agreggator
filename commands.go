@@ -122,3 +122,44 @@ func handlerAgg(s *State, cmd Command) error {
 	fmt.Printf("%v\n", val)
 	return nil
 }
+
+func handlerAddFeed(s *State, cmd Command) error {
+	if len(cmd.Argument) < 2 {
+		return fmt.Errorf("not enough arguments in the command")
+	}
+	user, err := s.db.GetUser(context.Background(), s.CfgPtr.CurrentUserName)
+	if err != nil {
+		return err
+	}
+
+	newFeed, err := s.db.CreateFeed(context.Background(), database.CreateFeedParams{
+		ID:        uuid.New(),
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+		Name:      cmd.Argument[0],
+		Url:       cmd.Argument[1],
+		UserID:    user.ID,
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%v\n", newFeed)
+	return nil
+}
+
+func handlerFeeds(s *State, cmd Command) error {
+	feeds, err := s.db.GetFeeds(context.Background())
+	if err != nil {
+		return err
+	}
+	for _, feed := range feeds {
+		fmt.Printf("%v\n", feed.Name)
+		fmt.Printf("%v\n", feed.Url)
+		user, err := s.db.GetUserById(context.Background(), feed.UserID)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%v\n", user.Name)
+	}
+	return nil
+}

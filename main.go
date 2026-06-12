@@ -40,6 +40,10 @@ func main() {
 
 	cmds.register("agg", handlerAgg)
 
+	cmds.register("addfeed", handlerAddFeed)
+
+	cmds.register("feeds", handlerFeeds)
+
 	cmdName := os.Args[1]
 	cmdArgs := os.Args[2:]
 	cmd := Command{
