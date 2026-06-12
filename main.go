@@ -44,6 +44,10 @@ func main() {
 
 	cmds.register("feeds", handlerFeeds)
 
+	cmds.register("follow", handlerFollow)
+
+	cmds.register("following", handlerFollowing)
+
 	cmdName := os.Args[1]
 	cmdArgs := os.Args[2:]
 	cmd := Command{

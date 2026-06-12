@@ -143,7 +143,18 @@ func handlerAddFeed(s *State, cmd Command) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%v\n", newFeed)
+	ff, err := s.db.CreateFeedFollow(context.Background(), database.CreateFeedFollowParams{
+		ID:        uuid.New(),
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+		UserID:    user.ID,
+		FeedID:    newFeed.ID,
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%v\n%v\n", newFeed, ff)
+
 	return nil
 }
 
@@ -161,5 +172,52 @@ func handlerFeeds(s *State, cmd Command) error {
 		}
 		fmt.Printf("%v\n", user.Name)
 	}
+	return nil
+}
+
+func handlerFollow(s *State, cmd Command) error {
+	if len(cmd.Argument) == 0 || len(cmd.Argument) > 1 {
+		return fmt.Errorf("must provide exactly one URL")
+	}
+	feed, err := s.db.GetFeedByUrl(context.Background(), cmd.Argument[0])
+	if err != nil {
+		return err
+	}
+	user, err := s.db.GetUser(context.Background(), s.CfgPtr.CurrentUserName)
+	if err != nil {
+		return err
+	}
+
+	ff, err := s.db.CreateFeedFollow(context.Background(), database.CreateFeedFollowParams{
+		ID:        uuid.New(),
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+		UserID:    user.ID,
+		FeedID:    feed.ID,
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%v\n%v\n", ff.FeedName, ff.UserName)
+	return nil
+}
+
+func handlerFollowing(s *State, cmd Command) error {
+	if len(cmd.Argument) != 0 {
+		return fmt.Errorf("command does not take arguments")
+	}
+	user, err := s.db.GetUser(context.Background(), s.CfgPtr.CurrentUserName)
+	if err != nil {
+		return err
+	}
+
+	feeds, err := s.db.GetFeedFollowsForUser(context.Background(), user.ID)
+	if err != nil {
+		return err
+	}
+	for _, feed := range feeds {
+		fmt.Printf("%v\n", feed.FeedName)
+	}
+
 	return nil
 }
