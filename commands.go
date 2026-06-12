@@ -45,6 +45,16 @@ func (c *Commands) register(name string, f func(*State, Command) error) {
 	c.CommandNames[name] = f
 }
 
+func middlewareLoggedIn(handler func(s *State, cmd Command, user database.User) error) func(*State, Command) error {
+	return func(s *State, cmd Command) error {
+		user, err := s.db.GetUser(context.Background(), s.CfgPtr.CurrentUserName)
+		if err != nil {
+			return err
+		}
+
+		return handler(s, cmd, user)
+	}
+}
 func handlerLogin(s *State, cmd Command) error {
 	if len(cmd.Argument) == 0 {
 		return fmt.Errorf("no argument in the command")
@@ -123,13 +133,9 @@ func handlerAgg(s *State, cmd Command) error {
 	return nil
 }
 
-func handlerAddFeed(s *State, cmd Command) error {
+func handlerAddFeed(s *State, cmd Command, user database.User) error {
 	if len(cmd.Argument) < 2 {
 		return fmt.Errorf("not enough arguments in the command")
-	}
-	user, err := s.db.GetUser(context.Background(), s.CfgPtr.CurrentUserName)
-	if err != nil {
-		return err
 	}
 
 	newFeed, err := s.db.CreateFeed(context.Background(), database.CreateFeedParams{
@@ -175,15 +181,11 @@ func handlerFeeds(s *State, cmd Command) error {
 	return nil
 }
 
-func handlerFollow(s *State, cmd Command) error {
+func handlerFollow(s *State, cmd Command, user database.User) error {
 	if len(cmd.Argument) == 0 || len(cmd.Argument) > 1 {
 		return fmt.Errorf("must provide exactly one URL")
 	}
 	feed, err := s.db.GetFeedByUrl(context.Background(), cmd.Argument[0])
-	if err != nil {
-		return err
-	}
-	user, err := s.db.GetUser(context.Background(), s.CfgPtr.CurrentUserName)
 	if err != nil {
 		return err
 	}
@@ -202,13 +204,9 @@ func handlerFollow(s *State, cmd Command) error {
 	return nil
 }
 
-func handlerFollowing(s *State, cmd Command) error {
+func handlerFollowing(s *State, cmd Command, user database.User) error {
 	if len(cmd.Argument) != 0 {
 		return fmt.Errorf("command does not take arguments")
-	}
-	user, err := s.db.GetUser(context.Background(), s.CfgPtr.CurrentUserName)
-	if err != nil {
-		return err
 	}
 
 	feeds, err := s.db.GetFeedFollowsForUser(context.Background(), user.ID)
@@ -219,5 +217,26 @@ func handlerFollowing(s *State, cmd Command) error {
 		fmt.Printf("%v\n", feed.FeedName)
 	}
 
+	return nil
+}
+
+func handlerUnfollow(s *State, cmd Command, user database.User) error {
+	if len(cmd.Argument) < 1 {
+		return fmt.Errorf("must provide exactly one URL")
+	}
+	feed, err := s.db.GetFeedByUrl(context.Background(), cmd.Argument[0])
+	if err != nil {
+		return err
+	}
+
+	err = s.db.DeleteFeedFollow(context.Background(), database.DeleteFeedFollowParams{
+		UserID: user.ID,
+		FeedID: feed.ID,
+	})
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("%v Unfollowed\n", feed.Name)
 	return nil
 }
