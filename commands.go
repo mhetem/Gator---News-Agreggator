@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -69,8 +72,32 @@ func scrapeFeeds(s *State) error {
 	if err != nil {
 		return err
 	}
+
 	for _, item := range fetched.Channel.Item {
-		fmt.Printf("%v\n", item.Title)
+		parsedPubat, err := time.Parse(time.RFC1123Z, item.PubDate)
+		if err != nil {
+			parsedPubat, err = time.Parse(time.RFC1123, item.PubDate)
+			if err != nil {
+				continue
+			}
+		}
+		_, err = s.db.CreatePost(context.Background(), database.CreatePostParams{
+			ID:          uuid.New(),
+			CreatedAt:   time.Now(),
+			UpdatedAt:   time.Now(),
+			Title:       item.Title,
+			Url:         item.Link,
+			Description: item.Description,
+			PublishedAt: parsedPubat,
+			FeedID:      feed.ID,
+		})
+		if err != nil {
+			if strings.Contains(err.Error(), "duplicate key value violates unique constraint") {
+				continue
+			}
+			log.Printf("couldn't create post: %v", err)
+			continue
+		}
 	}
 
 	return nil
@@ -160,7 +187,6 @@ func handlerAgg(s *State, cmd Command) error {
 	for ; ; <-ticker.C {
 		scrapeFeeds(s)
 	}
-	return nil
 }
 
 func handlerAddFeed(s *State, cmd Command, user database.User) error {
@@ -268,5 +294,30 @@ func handlerUnfollow(s *State, cmd Command, user database.User) error {
 	}
 
 	fmt.Printf("%v Unfollowed\n", feed.Name)
+	return nil
+}
+
+func handlerBrowse(s *State, cmd Command, user database.User) error {
+	var limit int32
+	limit = 2
+	if len(cmd.Argument) == 1 {
+		atoi, err := strconv.Atoi(cmd.Argument[0])
+		if err != nil {
+			return err
+		}
+		limit = int32(atoi)
+	}
+
+	posts, err := s.db.GetPostsForUser(context.Background(), database.GetPostsForUserParams{
+		UserID: user.ID,
+		Limit:  limit,
+	})
+	if err != nil {
+		return err
+	}
+
+	for _, post := range posts {
+		fmt.Printf("%v\n%v\n%v\n", post.Title, post.Url, post.PublishedAt)
+	}
 	return nil
 }

@@ -50,6 +50,8 @@ func main() {
 
 	cmds.register("unfollow", middlewareLoggedIn(handlerUnfollow))
 
+	cmds.register("browse", middlewareLoggedIn(handlerBrowse))
+
 	cmdName := os.Args[1]
 	cmdArgs := os.Args[2:]
 	cmd := Command{
